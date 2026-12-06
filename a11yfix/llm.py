@@ -204,7 +204,7 @@ class Gemini:
         self.key = os.environ.get("GEMINI_API_KEY", "")
         if not self.key:
             raise LLMError("set GEMINI_API_KEY (free key from https://aistudio.google.com/apikey)")
-        self.model = model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        self.model = model or os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
         self.name = f"gemini:{self.model}"
 
     def ask(self, task: str, ctx: dict, feedback: str | None = None) -> dict:
