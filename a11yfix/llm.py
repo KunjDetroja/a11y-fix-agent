@@ -79,6 +79,8 @@ def build_prompt(task: str, ctx: dict, feedback: str | None) -> str:
                 "Keyword hints from its attributes": ", ".join(keyword_hints(ctx)),
                 "Link goes to": ctx.get("href"),
                 "It is the only content of a link to": ctx.get("link_only"),
+                "Element just before it": (ctx.get("neighbours") or ["", ""])[0],
+                "Element just after it": (ctx.get("neighbours") or ["", ""])[1],
                 "Size on screen (px)": "x".join(map(str, ctx["size"])) if ctx.get("size") else None,
             }),
             ("Page context (text of OTHER elements: use it to understand the page, do not copy it)", {

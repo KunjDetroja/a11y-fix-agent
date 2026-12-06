@@ -55,6 +55,9 @@ _CONTEXT = """sel => {
     link_only: (() => { const a = el.closest('a[href]'); return a && !clean(a.innerText) ? String(a.href) : ''; })(),
     label_text: clean(labelEl?.innerText),
     near_text: nearText.slice(0, 400),
+    neighbours: [el.previousElementSibling, el.nextElementSibling].map(n => !n ? '' :
+      '<' + n.tagName.toLowerCase() + (n.name ? ' name="' + n.name + '"' : '') + (n.id ? ' id="' + n.id + '"' : '')
+      + '> ' + clean(n.innerText || n.value || n.getAttribute('aria-label') || '').slice(0, 40)),
     heading: heading.slice(0, 150),
     page_title: document.title,
     h1: clean(document.querySelector('h1')?.innerText).slice(0, 150),

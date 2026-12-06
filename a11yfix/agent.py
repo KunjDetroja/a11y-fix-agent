@@ -111,10 +111,15 @@ def check_in_page(task: str, answer: dict, ctx: dict, used_names: dict, attempt:
                 not any(h.split()[0].lower() in answer["label"].lower() for h in hints):
             raise Rejected(f"the button's own attributes suggest '{hints[0]}', but '{answer['label']}' does not "
                            "match; nearby text belongs to other elements")
+        if sum(len(w) == 1 for w in answer["label"].split()) >= 3:
+            raise Rejected(f"'{answer['label']}' copies a list of option values; name the control itself")
         other = used_names.get(answer["label"].lower())
         if other:
             raise Rejected(f"'{answer['label']}' is already the name of another control on this page ({other}); "
                            "say what makes this one different")
+    if task == "alt" and answer["decorative"] and ctx.get("link_only"):
+        raise Rejected("this image is the only content of a link, so it is not decorative: "
+                       "its alt text must say where the link goes")
     if task == "alt" and not answer["decorative"]:
         alt_words = re.findall(r"\w+", answer["alt"].lower())
         near = set(re.findall(r"\w+", (ctx.get("near_text") or "").lower()))

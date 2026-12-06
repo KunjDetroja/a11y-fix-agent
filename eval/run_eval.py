@@ -1,6 +1,6 @@
 """Run the agent on demo-site/ with each provider and score it against eval/expected.json.
 
-    python eval/run_eval.py mock ollama
+    python eval/run_eval.py mock ollama ollama:qwen2.5:3b
 """
 import json
 import sys
@@ -28,6 +28,8 @@ def score(run_dir: Path) -> dict:
             got, ok = f"{fix['status']}: {fix['attempts'][-1]['result'][:60]}", False
         elif "decorative" in case:
             got, ok = 'alt=""' if fix["change"].get("decorative") else fix["change"]["value"], bool(fix["change"].get("decorative")) == case["decorative"]
+        elif fix["change"].get("decorative"):
+            got, ok = 'alt=""', bool(case.get("decorative_ok"))
         else:
             got = fix["change"]["value"]
             ok = any(k in got.lower() for k in case["keywords"])
@@ -48,7 +50,8 @@ def score(run_dir: Path) -> dict:
 def main(providers):
     results = []
     for provider in providers:
-        out = run(str(ROOT / "demo-site"), provider, None, 25, ROOT / "runs", log=lambda *a: None)
+        name, _, model = provider.partition(":")  # e.g. ollama:qwen2.5:3b
+        out = run(str(ROOT / "demo-site"), name, model or None, 25, ROOT / "runs", log=lambda *a: None)
         results.append(score(out))
         r = results[-1]
         print(f"{r['provider']:<22} verified {r['verified']}/{r['groups']}  correct {r['correct']}/{r['cases']}  "

@@ -46,6 +46,10 @@ def test_in_page_checks():
     check_in_page("name", {"label": "Add to bag"}, ctx, {}, attempt=2)  # only pushes back once
     with pytest.raises(Rejected, match="already"):
         check_in_page("name", {"label": "Favourite"}, ctx, {"favourite": "#other"}, attempt=1)
+    with pytest.raises(Rejected, match="option values"):
+        check_in_page("name", {"label": "Choose size S M L"}, {"tag": "input"}, {}, attempt=1)
+    with pytest.raises(Rejected, match="only content of a link"):
+        check_in_page("alt", {"decorative": True, "alt": ""}, {"link_only": "https://x/p"}, {}, attempt=1)
     with pytest.raises(Rejected, match="repeats"):
         check_in_page("alt", {"decorative": False, "alt": "Linen shirt 45 GBP natural flax"}, ctx, {}, attempt=1)
 
