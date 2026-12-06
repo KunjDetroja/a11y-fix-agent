@@ -63,8 +63,8 @@ scan (axe-core in Chromium) -> group by root cause -> propose (code or LLM) -> a
 | LLM | Groups verified | Correct | In-scope violations | Time |
 | --- | --- | --- | --- | --- |
 | mock (no model) | 21/23 | 10/18 | 29 -> 2 | 8 s |
-| Ollama qwen2.5:3b | 20/23 | 13/18 | 29 -> 3 | 104 s |
-| Ollama gemma3:4b (vision) | 23/24 | 15/18 | 29 -> 1 | 132 s |
+| Ollama qwen2.5:3b | 21/23 | 14/18 | 29 -> 2 | 105 s |
+| Ollama gemma3:4b (vision) | 22/24 | 15/18 | 29 -> 2 | 152 s |
 
 **Real public pages** (gemma3:4b on a laptop GPU; no regressions on any page):
 
@@ -76,6 +76,14 @@ scan (axe-core in Chromium) -> group by root cause -> propose (code or LLM) -> a
 | Hacker News | 219 | 216 -> 0 | 4/4 | 33 s |
 | python.org | 105 | 8 -> 0 | 1/1 | 5 s |
 | books.toscrape.com | 221 | 135 -> 0 | 5/5 | 11 s |
+
+**A real production codebase.** Rentra, a Next.js 16 and Tailwind app, scores 0 violations on 6 of 8 live pages. On the other two, it finds 2 real `label-content-name-mismatch` issues, which I traced to `BookingPriceBox.jsx`; they are outside version 1, so they are reported but not fixed. In a throwaway copy, I seeded 5 bugs and compared the fixes with the original code:
+- The photo arrows were named "Go back to previous photo" and "View next photo"; the original says "Previous photo of ...".
+- The heart button was named "Save to favourites"; the original says "Save: ...".
+- The contrast fix was verified, and the report names the Tailwind class to search for.
+- Two seeds were not flagged, correctly: Next.js `<Image>` adds `alt=""` by itself, and axe accepts a placeholder as a label.
+
+The first run named the arrows "View larger photo". The tool had read the Tailwind class `size-11` as a clue, and the icon inside the button never reached the prompt. Both are fixed: utility classes are ignored, and child icon names (`lucide-chevron-left`) are passed as clues.
 
 Grouping by root cause pays off: on Hacker News, one CSS rule edit fixed 212 elements. Most of the violations left belong to rules outside version 1, which the report lists as not attempted.
 

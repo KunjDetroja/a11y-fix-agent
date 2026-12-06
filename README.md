@@ -106,6 +106,8 @@ The evaluation runs the agent on [demo-site/](demo-site/), a small shop with 18 
 
 - It fixes 8 common rules: `color-contrast`, `image-alt`, `button-name`, `link-name`, `label`, `select-name`, `html-has-lang` and `document-title`. Every other violation is listed in the report as not attempted.
 - Automated checks cover only part of WCAG. Keyboard access, focus order and screen-reader flow still need a person.
+- It finds only what axe flags. For example, axe accepts a placeholder such as "98765 43210" as a field's label, so that field is not reported.
+- On Tailwind and similar sites, a contrast fix points to generated CSS. The report names the utility class to search for in your source, for example `text-[#a8a29e]`.
 - It does not get past bot checks such as Cloudflare challenges. It stops with a clear message instead.
 - Pages behind a login and content inside iframes or shadow DOM are not handled.
 - Source patches are for static HTML. For React, Vue and similar frameworks, use the report: it gives the element, an HTML snippet to search for, and the exact change.
