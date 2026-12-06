@@ -1,0 +1,80 @@
+/* Northwind Threads demo shop. Contains deliberate accessibility bugs for testing a11yfix. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #2b3440;
+  background: #fffdf8;
+}
+a { color: #2b3440; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 32px;
+  border-bottom: 1px solid #e6dfd2;
+}
+.topbar nav { flex: 1; display: flex; gap: 20px; }
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.icon-btn svg { width: 22px; height: 22px; }
+
+.promo {
+  background: #f3ede2;
+  padding: 48px 32px;
+}
+.promo h1 { margin: 0 0 8px; font-size: 40px; }
+.promo-note {
+  color: #a39e93;
+  font-size: 15px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  padding: 32px;
+}
+.card img { width: 100%; height: auto; display: block; }
+.card h2 { font-size: 18px; margin: 12px 0 4px; }
+.price { font-size: 16px; }
+.price-note {
+  color: #a39e93;
+  font-size: 13px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: #ffffff;
+  background: #e08a6d;
+}
+
+.toolbar { padding: 0 32px; display: flex; gap: 12px; align-items: center; }
+.divider { display: block; margin: 0 auto; }
+
+.newsletter { padding: 32px; background: #f3ede2; }
+.newsletter input { padding: 8px; width: 260px; }
+
+footer {
+  background: #2b3440;
+  padding: 24px 32px;
+}
+footer a, footer p {
+  color: #6f7c8a;
+  font-size: 14px;
+}
+
+.product { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 32px; }
+.product img { width: 100%; height: auto; }
+.sale-price {
+  color: #e0796f;
+  font-size: 22px;
+}
+.was-price { text-decoration: line-through; }
