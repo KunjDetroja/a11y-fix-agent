@@ -108,3 +108,4 @@ So nothing ships without approval. When the model gives a poor answer, the usual
 - More rules (`aria-*`, `heading-order`, `autocomplete`) and keyboard checks with Playwright.
 - A CI job that comments on pull requests when content adds violations.
 - Suggest visible `<label>`s, not only `aria-label`.
+- Use a stronger model to review what axe *passes*: useless alt text ("image123"), vague links ("read more"), labels that don't match the field. A better model finds more problems here; for the rules axe checks, it only writes better fixes.
