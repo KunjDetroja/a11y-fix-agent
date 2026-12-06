@@ -12,6 +12,8 @@ python -m a11yfix fix https://dequeuniversity.com/demo/mars/
   ...
 ```
 
+**Watch the 5-minute walkthrough:** [docs/walkthrough.mp4](docs/walkthrough.mp4)
+
 **Who it is for:** frontend developers and small agencies that look after several sites. A scan, fix and re-check cycle takes 30 to 60 minutes per site by hand. With weekly content changes across 10 sites, that is 5 to 10 hours a week. This tool cuts it to a few minutes of review per site. See [docs/SPEC.md](docs/SPEC.md) for the problem and scope, and [docs/WRITEUP.md](docs/WRITEUP.md) for the design and results.
 
 ## Setup
