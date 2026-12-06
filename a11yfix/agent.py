@@ -299,7 +299,7 @@ def run_page(page, llm, url: str, out_dir: Path, page_idx: int, max_fixes: int, 
     for i, g in enumerate(groups[:max_fixes]):
         fid = f"p{page_idx}f{i}"
         if not any((g["rule"], n["selector"]) in base for n in g["nodes"]):
-            log(f"  [skip] {g['rule']:<15} already fixed by an earlier fix (e.g. alt text inside the link)")
+            log(f"  [skip] {g['rule']:<15} already fixed by an earlier fix")
             continue
         try:
             fix, base = fix_group(page, llm, g, base, url, shots, fid, log, used_names)
