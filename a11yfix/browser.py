@@ -52,6 +52,15 @@ _CONTEXT = """sel => {
     href: el.href ? String(el.href) : '',
     src: el.currentSrc || el.src || '',
     svg_title: clean(el.querySelector('svg title')?.textContent),
+    // Icon names from child icons (lucide-heart, fa-search, <use href="#icon-cart">): axe's HTML
+    // snippet often stops at the opening tag, so without this the model never sees the icon.
+    icons: [...new Set([...el.querySelectorAll('svg, i, span, use')].flatMap(n => [
+      ...String(n.getAttribute('class') || '').split(/\\s+/)
+        .filter(c => /^(lucide|fa|bi|icon|ri|mdi|ti|ph|heroicon|glyphicon)-/.test(c) && !/^fa-(solid|regular|brands|light|lg|xl|\\dx)$/.test(c))
+        .map(c => c.replace(/^(lucide|fa|bi|icon|ri|mdi|ti|ph|heroicon|glyphicon)-/, '')),
+      ...[n.getAttribute('data-icon'), n.getAttribute('data-lucide'),
+          (n.getAttribute('href') || n.getAttribute('xlink:href') || '').split('#')[1]].filter(Boolean),
+    ]))].slice(0, 5),
     link_only: (() => { const a = el.closest('a[href]'); return a && !clean(a.innerText) ? String(a.href) : ''; })(),
     label_text: clean(labelEl?.innerText),
     near_text: nearText.slice(0, 400),

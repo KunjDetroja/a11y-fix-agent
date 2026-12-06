@@ -33,19 +33,24 @@ def test_answer_must_be_an_object():
 
 
 def test_keyword_hints_from_attributes():
-    assert keyword_hints({"attrs": {"class": "icon-btn fav"}}) == ["Favourite"]
+    assert keyword_hints({"attrs": {"class": "icon-btn fav"}}) == ["Save to favourites"]
     assert keyword_hints({"attrs": {"name": "qty"}}) == ["Quantity"]
     assert keyword_hints({"attrs": {"class": "btnSearch"}}) == ["Search"]
     assert keyword_hints({"attrs": {"class": "favicon-list"}}) == []  # whole words only
+    # Tailwind utilities are not clues (size-11 is not about clothing sizes)
+    assert keyword_hints({"attrs": {"class": "grid size-11 place-items-center md:flex"}}) == []
+    # child icon names are
+    assert keyword_hints({"attrs": {"class": "size-11"}, "icons": ["chevron-left"]}) == ["Previous"]
+    assert keyword_hints({"attrs": {}, "icons": ["heart"]}) == ["Save to favourites"]
 
 
 def test_in_page_checks():
     ctx = {"tag": "button", "attrs": {"class": "fav"}, "near_text": "Linen shirt 45 GBP Natural undyed flax"}
-    with pytest.raises(Rejected, match="Favourite"):
+    with pytest.raises(Rejected, match="favourites"):
         check_in_page("name", {"label": "Add to bag"}, ctx, {}, attempt=1)
     check_in_page("name", {"label": "Add to bag"}, ctx, {}, attempt=2)  # only pushes back once
     with pytest.raises(Rejected, match="already"):
-        check_in_page("name", {"label": "Favourite"}, ctx, {"favourite": "#other"}, attempt=1)
+        check_in_page("name", {"label": "Favourite"}, ctx, {"favourite": "#other"}, attempt=2)
     with pytest.raises(Rejected, match="option values"):
         check_in_page("name", {"label": "Choose size S M L"}, {"tag": "input"}, {}, attempt=1)
     with pytest.raises(Rejected, match="only content of a link"):
@@ -56,7 +61,7 @@ def test_in_page_checks():
 
 def test_feedback_reaches_the_prompt():
     p = build_prompt("name", {"tag": "button", "attrs": {"class": "fav"}}, "'Add to bag' does not match")
-    assert "rejected: 'Add to bag' does not match" in p and "Favourite" in p
+    assert "rejected: 'Add to bag' does not match" in p and "favourites" in p
 
 
 def test_mock_baseline():

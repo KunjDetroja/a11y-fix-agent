@@ -76,6 +76,7 @@ def build_prompt(task: str, ctx: dict, feedback: str | None) -> str:
                 **{f"{k} attribute": v for k, v in own.items()},
                 "Image file name (a hint only, never the answer)": file,
                 "SVG title": ctx.get("svg_title"),
+                "Icon inside it (from its class names)": ", ".join(ctx.get("icons") or []),
                 "Keyword hints from its attributes": ", ".join(keyword_hints(ctx)),
                 "Link goes to": ctx.get("href"),
                 "It is the only content of a link to": ctx.get("link_only"),
@@ -260,7 +261,8 @@ KEYWORDS = {
     "search": "Search", "cart": "Cart", "basket": "Basket", "bag": "Shopping bag", "menu": "Menu",
     "hamburger": "Menu", "burger": "Menu","close": "Close", "dismiss": "Close",
     "user": "Account", "account": "Account", "profile": "Account", "login": "Sign in", "signin": "Sign in",
-    "fav": "Favourite", "favorite": "Favourite", "favourite": "Favourite", "heart": "Favourite",
+    "fav": "Save to favourites", "favorite": "Save to favourites", "favourite": "Save to favourites",
+    "heart": "Save to favourites",
     "wishlist": "Wishlist", "wish": "Wishlist", "like": "Like", "facebook": "Facebook", "instagram": "Instagram",
     "twitter": "Twitter", "x-twitter": "X (Twitter)", "linkedin": "LinkedIn", "youtube": "YouTube",
     "tiktok": "TikTok", "pinterest": "Pinterest", "github": "GitHub", "whatsapp": "WhatsApp", "home": "Home",
@@ -273,12 +275,32 @@ KEYWORDS = {
 }
 
 
+# Icon names (lucide, Font Awesome, Bootstrap Icons...) that mean something different from their words.
+ICON_NAMES = {
+    "chevron-left": "Previous", "chevron-right": "Next", "arrow-left": "Previous", "arrow-right": "Next",
+    "angle-left": "Previous", "angle-right": "Next", "caret-left": "Previous", "caret-right": "Next",
+    "x": "Close", "xmark": "Close", "times": "Close", "trash": "Delete", "trash-2": "Delete",
+    "pencil": "Edit", "edit": "Edit", "plus": "Add", "minus": "Remove", "bell": "Notifications",
+    "settings": "Settings", "cog": "Settings", "gear": "Settings", "map-pin": "Location",
+    "calendar": "Choose date", "download": "Download", "upload": "Upload", "copy": "Copy",
+    "ellipsis": "More options", "more-horizontal": "More options", "more-vertical": "More options",
+}
+
+
+def _utility(token: str) -> bool:
+    """Tailwind-style utility classes (size-11, md:flex, bg-[#fff], w-1/2) carry no meaning."""
+    return bool(re.search(r"[\d:/\[\]]", token))
+
+
 def keyword_hints(ctx: dict) -> list[str]:
     attrs = ctx.get("attrs", {})
-    hay = " ".join([v for k, v in attrs.items() if k in ("class", "id", "name", "type") or k.startswith("data-")]
-                   + [urlparse(ctx.get("href", "")).netloc, urlparse(ctx.get("href", "")).path])
+    values = [v for k, v in attrs.items() if k in ("class", "id", "name", "type") or k.startswith("data-")]
+    tokens = [t for v in values for t in v.split() if not _utility(t)]
+    hay = " ".join(tokens + [urlparse(ctx.get("href", "")).netloc, urlparse(ctx.get("href", "")).path])
     words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", hay).lower())
-    return list(dict.fromkeys(KEYWORDS[w] for w in words if w in KEYWORDS))
+    hints = [ICON_NAMES[i] for i in ctx.get("icons", []) if i in ICON_NAMES]
+    hints += [KEYWORDS[w] for i in ctx.get("icons", []) for w in i.split("-") if w in KEYWORDS]
+    return list(dict.fromkeys(hints + [KEYWORDS[w] for w in words if w in KEYWORDS]))
 
 
 def _humanize(s: str) -> str:

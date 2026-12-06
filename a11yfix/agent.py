@@ -108,7 +108,7 @@ def check_in_page(task: str, answer: dict, ctx: dict, used_names: dict, attempt:
     if task == "name":
         hints = keyword_hints(ctx)
         if attempt == 1 and ctx.get("tag") == "button" and hints and \
-                not any(h.split()[0].lower() in answer["label"].lower() for h in hints):
+                not any(w.rstrip("s") in answer["label"].lower() for h in hints for w in h.lower().split() if len(w) > 3):
             raise Rejected(f"the button's own attributes suggest '{hints[0]}', but '{answer['label']}' does not "
                            "match; nearby text belongs to other elements")
         if sum(len(w) == 1 for w in answer["label"].split()) >= 3:
