@@ -5,13 +5,14 @@ A fix is only marked "verified" when, in the live page:
   2. no new violation appeared anywhere on the page, and
   3. the fixed elements did not move or resize.
 """
+import base64
 import re
 import time
 from pathlib import Path
 from urllib.parse import urlparse
 
 from . import contrast
-from .llm import LLMError, Rejected, validate
+from .llm import LLMError, Rejected, keyword_hints, validate
 
 IN_SCOPE = ("html-has-lang", "document-title", "color-contrast", "image-alt",
             "button-name", "link-name", "label", "select-name")
@@ -100,7 +101,29 @@ def guess_lang(ctx: dict) -> str:
     return max(score, key=score.get) if any(score.values()) else "en"
 
 
-def propose(page, llm, group: dict, ctx: dict, attempt: int, feedback: str | None) -> dict:
+def check_in_page(task: str, answer: dict, ctx: dict, used_names: dict, attempt: int) -> None:
+    """Checks that need the page: two different controls must not share a name, an icon button's name
+    should agree with the keywords on it, and alt text must not repeat the text right next to the
+    image (a screen reader would read it twice)."""
+    if task == "name":
+        hints = keyword_hints(ctx)
+        if attempt == 1 and ctx.get("tag") == "button" and hints and \
+                not any(h.split()[0].lower() in answer["label"].lower() for h in hints):
+            raise Rejected(f"the button's own attributes suggest '{hints[0]}', but '{answer['label']}' does not "
+                           "match; nearby text belongs to other elements")
+        other = used_names.get(answer["label"].lower())
+        if other:
+            raise Rejected(f"'{answer['label']}' is already the name of another control on this page ({other}); "
+                           "say what makes this one different")
+    if task == "alt" and not answer["decorative"]:
+        alt_words = re.findall(r"\w+", answer["alt"].lower())
+        near = set(re.findall(r"\w+", (ctx.get("near_text") or "").lower()))
+        if len(alt_words) >= 4 and sum(w in near for w in alt_words) / len(alt_words) > 0.8:
+            raise Rejected("the alt text repeats the text next to the image; describe what the image shows "
+                           "in a few words, or mark it decorative if the text already says it all")
+
+
+def propose(page, llm, group: dict, ctx: dict, attempt: int, feedback: str | None, used_names: dict) -> dict:
     rule = group["rule"]
     if rule == "html-has-lang":
         if attempt > 1:
@@ -123,6 +146,7 @@ def propose(page, llm, group: dict, ctx: dict, attempt: int, feedback: str | Non
     if task == "alt" and ctx["tag"] != "img":
         raise Rejected(f"image role on a <{ctx['tag']}>; needs a person to choose between aria-label and role=presentation")
     answer = validate(task, llm.ask(task, ctx, feedback))
+    check_in_page(task, answer, ctx, used_names, attempt)
     if task == "alt":
         return {"kind": "attr", "attr": "alt", "value": answer["alt"], "decorative": answer["decorative"],
                 "reason": answer["reason"]}
@@ -169,8 +193,9 @@ def apply(page, group: dict, change: dict):
 # ---------------------------------------------------------------- verify
 
 def verify(page, group: dict, base: set, layout_before: dict, undo, reapply):
-    """Returns (ok, reason, keys_after). On a new violation, checks whether the fix caused it by
-    undoing and re-scanning: busy real pages (carousels, ads) change between scans on their own."""
+    """Returns (ok, reason, keys_after). On a new violation, checks whether the fix caused it:
+    busy real pages (carousels, ads) change between scans on their own. A new violation counts only
+    if it is still there on a second scan and is gone once the fix is undone."""
     sels = [n["selector"] for n in group["nodes"]]
     after = page.scan()
     now = keys(after)
@@ -187,8 +212,10 @@ def verify(page, group: dict, base: set, layout_before: dict, undo, reapply):
     # but the missing landmark was there before; it is not a regression of this fix.
     new = {k for k in now - base if k[0] != "region"}
     if new:
+        new &= keys(page.scan())  # transient: gone on a second scan with the fix still applied
+    if new:
         undo()
-        noise = keys(page.scan())
+        noise = keys(page.scan())  # persistent but there without the fix too
         reapply()
         caused = sorted(new - noise)
         if caused:
@@ -198,7 +225,8 @@ def verify(page, group: dict, base: set, layout_before: dict, undo, reapply):
 
 # ---------------------------------------------------------------- the loop
 
-def fix_group(page, llm, group: dict, base: set, url: str, shots: Path, fid: str, log) -> tuple[dict, set]:
+def fix_group(page, llm, group: dict, base: set, url: str, shots: Path, fid: str, log,
+              used_names: dict) -> tuple[dict, set]:
     first = group["nodes"][0]["selector"]
     ctx = page.context(first) or {}
     ctx["url"] = url
@@ -207,10 +235,12 @@ def fix_group(page, llm, group: dict, base: set, url: str, shots: Path, fid: str
            "status": "needs_human", "change": None, "attempts": [], "shots": {}, "decision": None}
     if page.screenshot(first, shots / f"{fid}-before.png"):
         fix["shots"]["before"] = f"shots/{fid}-before.png"
+        if group["rule"] == "image-alt":  # vision models describe the picture itself
+            ctx["image_b64"] = base64.b64encode((shots / f"{fid}-before.png").read_bytes()).decode()
     feedback = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            change = propose(page, llm, group, ctx, attempt, feedback)
+            change = propose(page, llm, group, ctx, attempt, feedback, used_names)
         except (Rejected, LLMError) as e:
             fix["attempts"].append({"n": attempt, "change": None, "result": str(e)})
             feedback = str(e)
@@ -228,6 +258,8 @@ def fix_group(page, llm, group: dict, base: set, url: str, shots: Path, fid: str
         fix["attempts"].append({"n": attempt, "change": change, "result": "verified" if ok else reason})
         if ok:
             fix.update(status="verified", change=change)
+            if change.get("attr") == "aria-label":
+                used_names[change["value"].lower()] = first
             if change["kind"] == "css" and page.screenshot(first, shots / f"{fid}-after.png"):
                 fix["shots"]["after"] = f"shots/{fid}-after.png"
             log(f"  [ok]   {group['rule']:<15} x{len(group['nodes'])}  {_describe(change)}")
@@ -258,11 +290,14 @@ def run_page(page, llm, url: str, out_dir: Path, page_idx: int, max_fixes: int, 
         skipped.append({"rule": g["rule"], "help": g["help"], "impact": g["impact"], "count": len(g["nodes"]),
                         "why": f"over the cap of {max_fixes} fixes per page"})
     log(f"{url}\n  {sum(map(len, (v['nodes'] for v in before)))} violations, {len(groups)} fix groups in scope")
-    base, fixes = keys(before), []
+    base, fixes, used_names = keys(before), [], {}
     for i, g in enumerate(groups[:max_fixes]):
         fid = f"p{page_idx}f{i}"
+        if not any((g["rule"], n["selector"]) in base for n in g["nodes"]):
+            log(f"  [skip] {g['rule']:<15} already fixed by an earlier fix (e.g. alt text inside the link)")
+            continue
         try:
-            fix, base = fix_group(page, llm, g, base, url, shots, fid, log)
+            fix, base = fix_group(page, llm, g, base, url, shots, fid, log, used_names)
         except Exception as e:  # one broken fix must not stop the run
             fix = {"id": fid, "rule": g["rule"], "help": g["help"], "help_url": g["help_url"], "impact": g["impact"],
                    "why": WHY[g["rule"]], "nodes": g["nodes"], "status": "error", "change": None,
