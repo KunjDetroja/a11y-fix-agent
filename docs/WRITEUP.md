@@ -47,7 +47,7 @@ scan (axe-core in Chromium) -> group by root cause -> propose (code or LLM) -> a
   - Answers are JSON against a length-capped schema.
   - Code rejects generic, over-long or duplicate names, file names used as alt text, alt text that repeats the caption next to it, and a "decorative" decision on an image that is the only content of a link.
   - Each rejection, and each failed verification, goes back to the model as feedback.
-- **Providers.** Ollama is the default: local, free, and `gemma3:4b` can see images. The Gemini free tier is an option. `mock` is a rule-based baseline for the LLM to beat. All use stdlib HTTP.
+- **Providers.** Ollama is the default: local, free, and `gemma3:4b` can see images. The Gemini free tier is an option; testing it found that the documented default model had been retired for new keys, so the default is now one that works. `mock` is a rule-based baseline for the LLM to beat. All use stdlib HTTP.
 - **A human gate.** Nothing touches the user's code until a person approves it on the review page, which shows the reasoning and screenshots. The review page itself has zero axe violations.
 
 ## 4. How I verified it
@@ -65,6 +65,7 @@ scan (axe-core in Chromium) -> group by root cause -> propose (code or LLM) -> a
 | mock (no model) | 21/23 | 10/18 | 29 -> 2 | 8 s |
 | Ollama qwen2.5:3b | 21/23 | 14/18 | 29 -> 2 | 105 s |
 | Ollama gemma3:4b (vision) | 22/24 | 15/18 | 29 -> 2 | 152 s |
+| Gemini 3.5 Flash-Lite (free tier, vision) | 22/24 | 15-17/18 over two runs | 29 -> 2 | 81 s |
 
 **Real public pages** (gemma3:4b on a laptop GPU; no regressions on any page):
 

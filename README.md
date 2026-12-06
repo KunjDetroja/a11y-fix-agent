@@ -33,7 +33,7 @@ Then choose an LLM. None of them needs a paid key.
 | `--llm` | Setup | Use it for |
 | --- | --- | --- |
 | `ollama` (default) | Install [Ollama](https://ollama.com), then `ollama pull gemma3:4b` | Real use. Runs locally, and the model can see images for alt text. Other models work with `--model`, for example `qwen2.5:3b`. |
-| `gemini` | Free key from [Google AI Studio](https://aistudio.google.com/apikey), then set `GEMINI_API_KEY` | Better wording than small local models. Free-tier rate limits apply. |
+| `gemini` | Free key from [Google AI Studio](https://aistudio.google.com/apikey), then set `GEMINI_API_KEY` | The best wording in the evaluation, and the fastest. Uses `gemini-3.5-flash-lite` by default; set `GEMINI_MODEL` to change it. Free-tier rate limits apply. |
 | `mock` | Nothing | A rule-based baseline with no model. Handy to try the tool in seconds, and the yardstick the LLM is measured against. |
 
 ## Use it
