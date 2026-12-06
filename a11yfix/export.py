@@ -61,6 +61,13 @@ def overrides_css(fixes: list[dict]) -> str:
         if c.get("override_selectors"):
             rules.append(f"/* {f['id']}: colour set inline or by the browser default */\n"
                          f"{', '.join(c['override_selectors'])} {{ color: {c['value']} !important; }}")
+    seen, unique = set(), []  # the same rule fixed on several pages of a crawl is written once
+    for r in rules:
+        body = r.split("*/", 1)[1]
+        if body not in seen:
+            seen.add(body)
+            unique.append(r)
+    rules = unique
     if not rules:
         return ""
     return ("/* Contrast fixes verified by a11yfix. Load this file after your other stylesheets,\n"

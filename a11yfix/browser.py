@@ -155,6 +155,11 @@ class LivePage:
     def context(self, selector: str) -> dict | None:
         return self.page.evaluate(_CONTEXT, selector)
 
+    def links(self) -> list[str]:
+        """Same-site links in the rendered page, including menus built by JavaScript."""
+        return self.page.evaluate("""() => [...new Set([...document.querySelectorAll('a[href]')]
+            .map(a => a.href).filter(h => h.startsWith(location.origin)))]""")
+
     def layout(self, selectors: list[str]) -> dict:
         return self.page.evaluate(_LAYOUT, selectors)
 

@@ -314,12 +314,29 @@ def run_page(page, llm, url: str, out_dir: Path, page_idx: int, max_fixes: int, 
     return {"url": url, "before": counts(before), "after": counts(after), "fixes": fixes, "not_attempted": skipped}
 
 
-def run(target: str, provider: str, model: str | None, max_fixes: int, runs_dir: Path, log=print) -> Path:
+class SharedAnswers:
+    """Within one run, the same element (same HTML) gets the same first answer on every page, so a header
+    icon is named once, not once per page, and consistently. Each page still verifies the fix itself."""
+
+    def __init__(self, llm):
+        self.llm, self.name, self.memo = llm, getattr(llm, "name", "llm"), {}
+
+    def ask(self, task: str, ctx: dict, feedback: str | None = None) -> dict:
+        if feedback or task == "title":  # titles are per page; retries need a fresh answer
+            return self.llm.ask(task, ctx, feedback)
+        key = (task, re.sub(r"\s+", " ", ctx.get("html", "")))
+        if key not in self.memo:
+            self.memo[key] = self.llm.ask(task, ctx)
+        return dict(self.memo[key])
+
+
+def run(target: str, provider: str, model: str | None, max_fixes: int, runs_dir: Path, log=print,
+        crawl: bool = False, max_pages: int = 10) -> Path:
     import json
     from .browser import LivePage, PageError
     from .llm import make
 
-    llm = make(provider, model)
+    llm = SharedAnswers(make(provider, model))
     path = Path(target)
     if path.is_dir():
         files = sorted(p for p in path.rglob("*.html") if ".git" not in p.parts)
@@ -330,6 +347,18 @@ def run(target: str, provider: str, model: str | None, max_fixes: int, runs_dir:
     else:
         url = target if re.match(r"^https?://", target) else f"https://{target}"
         pages, mode = [(url, None)], "url"
+        if crawl:
+            from .crawl import discover
+            try:
+                first = LivePage(url)
+                try:
+                    links = first.links()
+                finally:
+                    first.close()
+            except PageError as e:
+                raise SystemExit(str(e)) from None
+            pages = [(u, None) for u in discover(url, max_pages, links, log)]
+            log(f"  crawl: scanning {len(pages)} pages (same site, robots.txt obeyed, 2 pages per template)")
     if not pages:
         raise SystemExit(f"no .html files found in {target}")
 
@@ -337,7 +366,7 @@ def run(target: str, provider: str, model: str | None, max_fixes: int, runs_dir:
     out = runs_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{slug}"
     out.mkdir(parents=True)
     record = {"id": out.name, "target": target, "mode": mode, "root": str(path.resolve()) if mode == "folder" else None,
-              "provider": getattr(llm, "name", provider), "started": time.strftime("%Y-%m-%d %H:%M:%S"), "pages": []}
+              "provider": llm.name, "crawl": crawl, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "pages": []}
     t0 = time.time()
     for i, (url, file) in enumerate(pages):
         try:
