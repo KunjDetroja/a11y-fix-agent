@@ -88,7 +88,7 @@ PAGE = """<!doctype html>
   pre { background:#f6f8fa; padding:8px; border-radius:6px; overflow:auto; max-height:120px; margin:6px 0; white-space:pre-wrap; word-break:break-all; }
   .change { font-weight:600; margin:8px 0; }
   .muted { color:var(--muted); font-size:13px; }
-  .shots img { max-width:100%; border:1px solid var(--line); border-radius:4px; display:block; margin-bottom:6px; background:#fff; }
+  .shots img { max-width:100%; min-width:96px; border:1px solid var(--line); border-radius:4px; display:block; margin-bottom:6px; background:#fff; }
   .actions { margin-top:10px; display:flex; gap:8px; }
   button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
   button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }

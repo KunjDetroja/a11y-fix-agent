@@ -1,0 +1,27 @@
+[project]
+name = "a11yfix"
+version = "0.1.0"
+description = "Finds WCAG violations on a web page, proposes fixes with an LLM and proves each one in a live browser."
+requires-python = ">=3.10"
+dependencies = [
+    "playwright>=1.45",
+    "beautifulsoup4>=4.12",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+a11yfix = "a11yfix.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["a11yfix"]
+
+[tool.setuptools.package-data]
+a11yfix = ["vendor/*"]

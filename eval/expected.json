@@ -1,0 +1,23 @@
+{
+  "_about": "Hand-written answers for the seeded bugs in demo-site/. A fix counts as correct when it is verified and its text contains one of the keywords (case-insensitive), or matches the decorative decision.",
+  "cases": [
+    {"page": "index.html", "rule": "button-name", "html": "search-toggle", "keywords": ["search"]},
+    {"page": "index.html", "rule": "button-name", "html": "open-bag", "keywords": ["bag", "cart", "basket"]},
+    {"page": "index.html", "rule": "image-alt", "html": "nw-mark.svg", "keywords": ["northwind", "home"]},
+    {"page": "index.html", "rule": "image-alt", "html": "prod-1043", "keywords": ["shirt", "linen"]},
+    {"page": "index.html", "rule": "image-alt", "html": "prod-2210", "keywords": ["jacket", "denim"]},
+    {"page": "index.html", "rule": "image-alt", "html": "prod-3307", "keywords": ["scarf"]},
+    {"page": "index.html", "rule": "image-alt", "html": "divider.svg", "decorative": true},
+    {"page": "index.html", "rule": "select-name", "html": "id=\"sort\"", "keywords": ["sort"]},
+    {"page": "index.html", "rule": "link-name", "html": "instagram", "keywords": ["instagram"]},
+    {"page": "index.html", "rule": "html-has-lang", "html": "<html", "keywords": ["en"]},
+    {"page": "product.html", "rule": "document-title", "html": "<html", "keywords": ["linen", "shirt"]},
+    {"page": "product.html", "rule": "image-alt", "html": "prod-1043", "keywords": ["shirt", "linen"]},
+    {"page": "product.html", "rule": "select-name", "html": "name=\"size\"", "keywords": ["size"]},
+    {"page": "product.html", "rule": "label", "html": "name=\"qty\"", "keywords": ["quantity", "qty"]},
+    {"page": "product.html", "rule": "button-name", "html": "data-step=\"-1\"", "keywords": ["decrease", "minus", "less", "reduce", "fewer", "remove one"]},
+    {"page": "product.html", "rule": "button-name", "html": "data-step=\"1\"", "keywords": ["increase", "plus", "more", "add one"]},
+    {"page": "product.html", "rule": "label", "html": "name=\"f_7\"", "keywords": ["gift", "message"]},
+    {"page": "product.html", "rule": "button-name", "html": "fav", "keywords": ["favourite", "favorite", "wishlist", "save", "like"]}
+  ]
+}
