@@ -26,7 +26,7 @@ I wrote [SPEC.md](SPEC.md) before any code.
 
 **Cuts** (reasons are in the spec):
 - source patches for React or Vue;
-- crawling and pages behind a login;
+- pages behind a login (a sampling `--crawl` was added late; a full-site crawl is cut);
 - automatic pull requests;
 - keyboard and focus testing.
 
@@ -75,16 +75,11 @@ scan (axe-core in Chromium) -> group by root cause -> propose (code or LLM) -> a
 | UW "Accessible University" before page | 50 | 17 -> 0 | 14/14 | 83 s |
 | Wikipedia, "Web accessibility" | 28 | 21 -> 1 | 7/8 | 70 s |
 | Hacker News | 219 | 216 -> 0 | 4/4 | 33 s |
-| python.org | 105 | 8 -> 0 | 1/1 | 5 s |
 | books.toscrape.com | 221 | 135 -> 0 | 5/5 | 11 s |
 
-**A real production codebase.** Rentra, a Next.js 16 and Tailwind app, scores 0 violations on 6 of 8 live pages. On the other two, it finds 2 real `label-content-name-mismatch` issues, which I traced to `BookingPriceBox.jsx`; they are outside version 1, so they are reported but not fixed. In a throwaway copy, I seeded 5 bugs and compared the fixes with the original code:
-- The photo arrows were named "Go back to previous photo" and "View next photo"; the original says "Previous photo of ...".
-- The heart button was named "Save to favourites"; the original says "Save: ...".
-- The contrast fix was verified, and the report names the Tailwind class to search for.
-- Two seeds were not flagged, correctly: Next.js `<Image>` adds `alt=""` by itself, and axe accepts a placeholder as a label.
+**A real production codebase (Rentra, Next.js and Tailwind).** On the live site, 6 of 8 pages have 0 violations. The other 2 show 2 real `label-content-name-mismatch` issues, traced to `BookingPriceBox.jsx` and reported as outside scope. In a throwaway copy with 5 seeded bugs, it named the photo arrows "Go back to previous photo" and "View next photo", named the heart button "Save to favourites", and fixed the contrast and traced it to the Tailwind class. The other two seeds were correctly not flagged (Next.js adds `alt=""` itself; axe accepts a placeholder as a label). The first run named the arrows "View larger photo" because the class `size-11` was read as a clue; utility classes are now ignored and the icon names inside the button (`lucide-chevron-left`) are used instead.
 
-The first run named the arrows "View larger photo". The tool had read the Tailwind class `size-11` as a clue, and the icon inside the button never reached the prompt. Both are fixed: utility classes are ignored, and child icon names (`lucide-chevron-left`) are passed as clues.
+**Whole sites (`--crawl`).** On Rentra, the crawl read 1,101 sitemap URLs, picked 10 pages, one per template first, and reached the listing page with the 2 known issues. On books.toscrape, it fixed 10 pages, and each repeated element was named once for the whole site.
 
 Grouping by root cause pays off: on Hacker News, one CSS rule edit fixed 212 elements. Most of the violations left belong to rules outside version 1, which the report lists as not attempted.
 
@@ -104,7 +99,7 @@ So nothing ships without approval. When the model gives a poor answer, the usual
 ## 5. Version 2
 
 - Framework source mapping (source maps, React and Vue hooks) and automatic pull requests.
-- Crawl whole sites, including pages behind a login, and fix shared headers once for every page.
+- Crawl whole sites, including pages behind a login, and merge fixes to shared templates into a single change.
 - More rules (`aria-*`, `heading-order`, `autocomplete`) and keyboard checks with Playwright.
 - A CI job that comments on pull requests when content adds violations.
 - Suggest visible `<label>`s, not only `aria-label`.

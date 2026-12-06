@@ -45,6 +45,14 @@ python -m a11yfix fix demo-site --llm mock                    # bundled demo sho
 python -m a11yfix fix https://dequeuniversity.com/demo/mars/  # a live site
 ```
 
+To cover more of a site, add `--crawl`. The tool reads `sitemap.xml` and the links on the page, then fixes up to `--max-pages` pages (default 10):
+
+```bash
+python -m a11yfix fix https://books.toscrape.com/ --crawl --max-pages 10
+```
+
+The crawl stays on the same site, obeys `robots.txt`, and skips files. It covers one page of each template (`/listing/*`, `/*/hotels`) before taking second samples, because fixing the template fixes every page built from it. The same element on several pages gets the same name.
+
 Each run is saved in `runs/<run-id>/`.
 
 **2. Review.** Open the run in the browser, look at each fix (before and after screenshots, reasoning, the attempts), and approve or reject it:
@@ -109,7 +117,7 @@ The evaluation runs the agent on [demo-site/](demo-site/), a small shop with 18 
 - It finds only what axe flags. For example, axe accepts a placeholder such as "98765 43210" as a field's label, so that field is not reported.
 - On Tailwind and similar sites, a contrast fix points to generated CSS. The report names the utility class to search for in your source, for example `text-[#a8a29e]`.
 - It does not get past bot checks such as Cloudflare challenges. It stops with a clear message instead.
-- Pages behind a login and content inside iframes or shadow DOM are not handled.
+- Pages behind a login and content inside iframes or shadow DOM are not handled. `--crawl` samples a site; it does not scan every page.
 - Source patches are for static HTML. For React, Vue and similar frameworks, use the report: it gives the element, an HTML snippet to search for, and the exact change.
 - `aria-label` makes a control's name audible but not visible. A visible `<label>` is better where the design allows it.
 
