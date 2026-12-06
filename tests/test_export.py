@@ -58,3 +58,9 @@ def test_overrides_and_report():
                          "not_attempted": [{"rule": "region", "impact": "moderate", "count": 2, "why": "rule not covered"}]}]}
     md = report_md(record, all_verified=False)
     assert "Fixes approved for export | 1" in md and "| region | moderate | 2 |" in md
+
+
+def test_tailwind_rule_points_back_to_the_class():
+    from a11yfix.export import _utility_hint
+    assert "`text-[#a8a29e]`" in _utility_hint(r".text-\[\#a8a29e\]")
+    assert _utility_hint(".sitemap .tier-1 > a") == ""

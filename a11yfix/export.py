@@ -193,9 +193,19 @@ def source_patch(record: dict, approved: list) -> tuple[str, list]:
 
 # ---------------------------------------------------------------- report
 
+def _utility_hint(selector: str) -> str:
+    """Tailwind and similar build CSS from class names, so the stylesheet line is generated code.
+    Point at the class instead: searching the source for it finds the component."""
+    if re.fullmatch(r"\.(\\.|[\w-])+", selector) and "\\" in selector:
+        cls = re.sub(r"\\(.)", r"\1", selector[1:])
+        return f" (generated CSS: search your source for the class `{cls}`)"
+    return ""
+
+
 def _change_text(c: dict) -> str:
     if c["kind"] == "css":
-        where = "; ".join(f"`{s['selector']}` in {s['url']} line {s['line']}" for s in c.get("sources", []))
+        where = "; ".join(f"`{s['selector']}` in {s['url']} line {s['line']}{_utility_hint(s['selector'])}"
+                          for s in c.get("sources", []))
         extra = f" (override for {len(c['override_selectors'])} element(s))" if c.get("override_selectors") else ""
         return (f"text colour `{c['old']}` -> `{c['value']}`, contrast {c['ratio_before']}:1 -> "
                 f"{c['ratio_after']}:1 (needs {c['required']}:1). Rule: {where or 'n/a'}{extra}")
