@@ -49,7 +49,9 @@ _RULES = {
             "- Decorative means it adds no information: spacers, dividers, background flourishes, or a "
             "picture that repeats text right next to it. Then set decorative=true and alt=''.\n"
             "- Otherwise describe what the image shows that matters on this page, in at most 12 words. "
-            "If the image is the only content of a link, say where the link goes.\n"
+            "If text next to it already names the thing (a product, a person), the alt can be that name.\n"
+            "- If the image is the only content of a link, say where the link goes.\n"
+            "- The file name can hint that an image is decorative (divider, spacer, background).\n"
             "- Do not start with 'image of' or 'picture of', and never use the file name."),
     "title": ("Write the <title> for this page: what the page is, then the site name, e.g. "
               "'Summer dresses - Northwind Clothing'. Under 60 characters."),
@@ -61,22 +63,38 @@ _KIND = {"button": "icon-only button", "a": "link with no text", "input": "form 
 
 def build_prompt(task: str, ctx: dict, feedback: str | None) -> str:
     kind = _KIND.get(ctx.get("tag", ""), ctx.get("tag", "element"))
-    facts = {
-        "Element HTML": ctx.get("html"),
-        "Link target": ctx.get("href"),
-        "Image URL": ctx.get("src"),
-        "SVG title inside": ctx.get("svg_title"),
-        "Visible text around it": (ctx.get("near_text") or "")[:250],
-        "Nearest heading above": ctx.get("heading"),
-        "Page title": ctx.get("page_title"),
-        "Main heading": ctx.get("h1"),
-        "Size on screen (px)": "x".join(map(str, ctx["size"])) if ctx.get("size") else None,
-    }
     if task == "title":
-        facts = {"Page URL": ctx.get("url"), "Main heading": ctx.get("h1"),
-                 "Start of the page text": ctx.get("page_text")}
-    lines = [_RULES[task].format(kind=kind), ""]
-    lines += [f"{k}: {v}" for k, v in facts.items() if v]
+        sections = [("About the page", {"Page URL": ctx.get("url"), "Main heading": ctx.get("h1"),
+                                        "Start of the page text": ctx.get("page_text")})]
+    else:
+        attrs = ctx.get("attrs", {})
+        own = {k: v for k, v in attrs.items() if k in ("class", "id", "name", "type", "title", "role", "placeholder")
+               or k.startswith(("data-", "aria-"))}
+        file = (ctx.get("src") or "").split("?")[0].rsplit("/", 1)[-1]
+        sections = [
+            ("Clues on the element itself (most reliable)", {
+                **{f"{k} attribute": v for k, v in own.items()},
+                "Image file name (a hint only, never the answer)": file,
+                "SVG title": ctx.get("svg_title"),
+                "Keyword hints from its attributes": ", ".join(keyword_hints(ctx)),
+                "Link goes to": ctx.get("href"),
+                "It is the only content of a link to": ctx.get("link_only"),
+                "Size on screen (px)": "x".join(map(str, ctx["size"])) if ctx.get("size") else None,
+            }),
+            ("Page context (text of OTHER elements: use it to understand the page, do not copy it)", {
+                "Text around it": (ctx.get("near_text") or "")[:250],
+                "Nearest heading above": ctx.get("heading"),
+                "Page title": ctx.get("page_title"),
+            }),
+            ("Element HTML", {"": (ctx.get("html") or "")[:400]}),
+        ]
+    lines = [_RULES[task].format(kind=kind)]
+    if ctx.get("image_b64"):
+        lines.append("A screenshot of the element is attached. Describe what you see in it.")
+    for title, facts in sections:
+        facts = {k: v for k, v in facts.items() if v}
+        if facts:
+            lines += ["", f"{title}:"] + [f"- {k}: {v}" if k else str(v) for k, v in facts.items()]
     if feedback:
         lines += ["", f"Your previous answer was rejected: {feedback}", "Give a better answer."]
     return "\n".join(lines)
@@ -106,8 +124,8 @@ def validate(task: str, answer: dict) -> dict:
         alt = alt[:1].upper() + alt[1:]
         if len(alt) < 3:
             raise Rejected("alt text is empty; describe the image or mark it decorative")
-        if len(alt) > 125:
-            raise Rejected(f"alt text is {len(alt)} characters; use at most 12 words and do not copy the page text")
+        if len(alt) > 125 or len(alt.split()) > 16:
+            raise Rejected(f"alt text has {len(alt.split())} words; use at most 12 and do not copy the page text")
         if _FILENAME.search(alt) or _norm(alt) in _GENERIC:
             raise Rejected(f"'{alt}' is a file name or a generic word, not a description")
         return {"decorative": False, "alt": alt, "reason": reason}
@@ -149,17 +167,32 @@ def _parse(text: str) -> dict:
         raise Rejected(f"the answer was not valid JSON: {text[:120]!r}") from None
 
 
+DEFAULT_OLLAMA_MODEL = "gemma3:4b"
+
+
 class Ollama:
     def __init__(self, model: str | None = None):
-        self.model = model or os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+        self.model = model or os.environ.get("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
         self.host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
         self.name = f"ollama:{self.model}"
+        try:
+            info = _post_json(f"{self.host}/api/show", {"model": self.model}, {}, timeout=20)
+        except LLMError as e:
+            if "HTTP 404" in str(e):
+                raise LLMError(f"model {self.model} is not installed; run: ollama pull {self.model}") from None
+            raise LLMError(f"{e}. Is Ollama running? Start it, or use --llm mock") from None
+        self.vision = "vision" in info.get("capabilities", [])
 
     def ask(self, task: str, ctx: dict, feedback: str | None = None) -> dict:
-        body = {"model": self.model, "stream": False, "format": SCHEMAS[task], "options": {"temperature": 0.6 if feedback else 0.2, "num_predict": 300},
-                "messages": [{"role": "system", "content": SYSTEM},
-                             {"role": "user", "content": build_prompt(task, ctx, feedback)}]}
-        r = _post_json(f"{self.host}/api/chat", body, {}, timeout=90)
+        if not self.vision:
+            ctx = {k: v for k, v in ctx.items() if k != "image_b64"}
+        user = {"role": "user", "content": build_prompt(task, ctx, feedback)}
+        if ctx.get("image_b64"):
+            user["images"] = [ctx["image_b64"]]
+        body = {"model": self.model, "stream": False, "format": SCHEMAS[task],
+                "options": {"temperature": 0.6 if feedback else 0.2, "num_predict": 300},
+                "messages": [{"role": "system", "content": SYSTEM}, user]}
+        r = _post_json(f"{self.host}/api/chat", body, {}, timeout=120)
         return _parse(r.get("message", {}).get("content", ""))
 
 
@@ -174,7 +207,8 @@ class Gemini:
     def ask(self, task: str, ctx: dict, feedback: str | None = None) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
         body = {"systemInstruction": {"parts": [{"text": SYSTEM}]},
-                "contents": [{"role": "user", "parts": [{"text": build_prompt(task, ctx, feedback)}]}],
+                "contents": [{"role": "user", "parts": [{"text": build_prompt(task, ctx, feedback)}] + (
+                    [{"inlineData": {"mimeType": "image/png", "data": ctx["image_b64"]}}] if ctx.get("image_b64") else [])}],
                 "generationConfig": {"responseMimeType": "application/json",
                                      "responseJsonSchema": SCHEMAS[task], "temperature": 0.6 if feedback else 0.2}}
         for wait in (0, 20):  # one slow retry for the free tier's per-minute limit
@@ -194,12 +228,6 @@ class Gemini:
 class Mock:
     """No model at all: rules of thumb a developer might script. The baseline the LLM must beat."""
     name = "mock"
-    _ICONS = {"search": "Search", "cart": "Cart", "basket": "Basket", "bag": "Shopping bag", "menu": "Menu",
-              "hamburger": "Menu", "close": "Close", "user": "Account", "account": "Account", "login": "Sign in",
-              "heart": "Wishlist", "wishlist": "Wishlist", "facebook": "Facebook", "instagram": "Instagram",
-              "twitter": "Twitter", "linkedin": "LinkedIn", "youtube": "YouTube", "home": "Home",
-              "next": "Next", "prev": "Previous", "play": "Play", "share": "Share", "mail": "Email"}
-
     def ask(self, task: str, ctx: dict, feedback: str | None = None) -> dict:
         if feedback:
             raise Rejected("the rule-based baseline has no second idea")
@@ -213,16 +241,42 @@ class Mock:
         for source in (ctx.get("svg_title"), attrs.get("title"), ctx.get("label_text"), attrs.get("placeholder")):
             if source:
                 return {"label": source, "reason": "from an existing attribute"}
-        hay = " ".join([attrs.get("class", ""), attrs.get("id", ""), attrs.get("name", ""), ctx.get("href", "")]).lower()
-        for word, label in self._ICONS.items():
-            if word in hay:
-                return {"label": label, "reason": f"keyword '{word}'"}
+        hints = keyword_hints(ctx)
+        if hints:
+            return {"label": hints[0], "reason": "keyword in the element's attributes"}
         if attrs.get("name") or attrs.get("id"):
             return {"label": _humanize(attrs.get("name") or attrs.get("id")), "reason": "from the field name"}
         if ctx.get("href"):
             return {"label": _humanize(urlparse(ctx["href"]).path.strip("/").rsplit("/", 1)[-1]) or "Home",
                     "reason": "from the link URL"}
         return {"label": "", "reason": "nothing to go on"}
+
+
+# Common abbreviations and icon names in class, id, name and data-* attributes. Used by the mock
+# provider directly, and passed to the LLM as hints (small models do not know "fav" or "qty").
+KEYWORDS = {
+    "search": "Search", "cart": "Cart", "basket": "Basket", "bag": "Shopping bag", "menu": "Menu",
+    "hamburger": "Menu", "burger": "Menu","close": "Close", "dismiss": "Close",
+    "user": "Account", "account": "Account", "profile": "Account", "login": "Sign in", "signin": "Sign in",
+    "fav": "Favourite", "favorite": "Favourite", "favourite": "Favourite", "heart": "Favourite",
+    "wishlist": "Wishlist", "wish": "Wishlist", "like": "Like", "facebook": "Facebook", "instagram": "Instagram",
+    "twitter": "Twitter", "x-twitter": "X (Twitter)", "linkedin": "LinkedIn", "youtube": "YouTube",
+    "tiktok": "TikTok", "pinterest": "Pinterest", "github": "GitHub", "whatsapp": "WhatsApp", "home": "Home",
+    "next": "Next", "prev": "Previous", "previous": "Previous", "play": "Play", "pause": "Pause",
+    "share": "Share", "mail": "Email", "email": "Email address", "newsletter": "Email address",
+    "qty": "Quantity", "quantity": "Quantity", "tel": "Phone number", "phone": "Phone number",
+    "zip": "Postcode", "postcode": "Postcode", "postal": "Postcode", "pwd": "Password", "password": "Password",
+    "dob": "Date of birth", "sort": "Sort by", "filter": "Filter", "size": "Size", "colour": "Colour",
+    "color": "Colour", "lang": "Language", "language": "Language", "country": "Country", "currency": "Currency",
+}
+
+
+def keyword_hints(ctx: dict) -> list[str]:
+    attrs = ctx.get("attrs", {})
+    hay = " ".join([v for k, v in attrs.items() if k in ("class", "id", "name", "type") or k.startswith("data-")]
+                   + [urlparse(ctx.get("href", "")).netloc, urlparse(ctx.get("href", "")).path])
+    words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", hay).lower())
+    return list(dict.fromkeys(KEYWORDS[w] for w in words if w in KEYWORDS))
 
 
 def _humanize(s: str) -> str:

@@ -52,6 +52,7 @@ _CONTEXT = """sel => {
     href: el.href ? String(el.href) : '',
     src: el.currentSrc || el.src || '',
     svg_title: clean(el.querySelector('svg title')?.textContent),
+    link_only: (() => { const a = el.closest('a[href]'); return a && !clean(a.innerText) ? String(a.href) : ''; })(),
     label_text: clean(labelEl?.innerText),
     near_text: nearText.slice(0, 400),
     heading: heading.slice(0, 150),
